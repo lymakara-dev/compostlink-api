@@ -1,64 +1,162 @@
 import {
-  Controller,
-  Get,
-  Post,
   Body,
-  Patch,
-  Param,
+  Controller,
   Delete,
+  Get,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Query,
   UseGuards,
-  Req,
-  UnauthorizedException,
 } from '@nestjs/common';
-import { WasteDonationsService } from './waste_donations.service';
-import { CreateWasteDonationDto } from './dto/create-waste_donation.dto';
-import { UpdateWasteDonationDto } from './dto/update-waste_donation.dto';
-import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
-import { RolesGuard } from 'src/auth/guards/roles.guard';
 import { Role } from 'src/auth/decorator/role.decorator';
+import { RolesGuard } from 'src/auth/guards/roles.guard';
+import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
+import { AuthUser, AuthUserInfo } from 'src/common/auth-user.decorator';
+import { parsePagination } from 'src/common/pagination';
 import { Roles } from 'src/users/enum/roles.enum';
-import { Request } from 'express';
+import { CompleteDonationDto } from './dto/complete-donation.dto';
+import { CreateDonationRequestDto } from './dto/create-donation-request.dto';
+import { RecordDonationDto } from './dto/record-donation.dto';
+import { UpdateDonationDto } from './dto/update-donation.dto';
+import {
+  parseDonationStatus,
+  WasteDonationsService,
+} from './waste_donations.service';
 
 @Controller('waste-donations')
+@UseGuards(JwtAuthGuard, RolesGuard)
 export class WasteDonationsController {
-  constructor(private readonly wasteDonationsService: WasteDonationsService) {}
+  constructor(private readonly donations: WasteDonationsService) {}
 
   @Post()
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Role(Roles.User)
-  async create(
-    @Body() createWasteDonationDto: CreateWasteDonationDto,
-    @Req() req: Request,
-  ) {
-    if (!req.user) {
-      throw new UnauthorizedException('User not authenticated.');
-    }
+  create(@AuthUser() user: AuthUserInfo, @Body() body: CreateDonationRequestDto) {
+    return this.donations.create(user, {
+      facilityId: body.facilityId,
+      wasteType: body.wasteType,
+      weight: body.weight,
+      scheduleTime: body.scheduleTime,
+    });
+  }
 
-    const userId = req.user['id'];
-    createWasteDonationDto.userId = userId;
-    return this.wasteDonationsService.create(createWasteDonationDto);
+  @Post('record')
+  @Role(Roles.Facility)
+  record(@AuthUser() user: AuthUserInfo, @Body() body: RecordDonationDto) {
+    return this.donations.record(user, {
+      qrToken: body.qrToken,
+      wasteType: body.wasteType,
+      weight: body.weight,
+    });
+  }
+
+  @Get('mine')
+  @Role(Roles.User)
+  mine(
+    @AuthUser() user: AuthUserInfo,
+    @Query('status') status?: string,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
+  ) {
+    return this.donations.findMine(
+      user,
+      parseDonationStatus(status),
+      parsePagination(limit, offset),
+    );
+  }
+
+  @Get('incoming')
+  @Role(Roles.Facility)
+  incoming(
+    @AuthUser() user: AuthUserInfo,
+    @Query('status') status?: string,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
+  ) {
+    return this.donations.findIncoming(
+      user,
+      parseDonationStatus(status),
+      parsePagination(limit, offset),
+    );
+  }
+
+  @Get('user/:userId')
+  @Role(Roles.User, Roles.Facility, Roles.Admin)
+  forDonor(
+    @AuthUser() user: AuthUserInfo,
+    @Param('userId', ParseIntPipe) userId: number,
+  ) {
+    return this.donations.summaryForDonor(user, userId);
+  }
+
+  @Get('facility/:facilityId')
+  @Role(Roles.User, Roles.Facility, Roles.Admin)
+  forFacility(
+    @AuthUser() user: AuthUserInfo,
+    @Param('facilityId', ParseIntPipe) facilityId: number,
+  ) {
+    return this.donations.summaryForFacility(user, facilityId);
   }
 
   @Get()
-  async findAll() {
-    return await this.wasteDonationsService.findAll();
+  @Role(Roles.Admin)
+  findAll(
+    @Query('status') status?: string,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
+  ) {
+    return this.donations.findAll(
+      parseDonationStatus(status),
+      parsePagination(limit, offset),
+    );
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.wasteDonationsService.findOne(+id);
+  @Role(Roles.User, Roles.Facility, Roles.Admin)
+  findOne(
+    @AuthUser() user: AuthUserInfo,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.donations.findOne(user, id);
+  }
+
+  @Patch(':id/complete')
+  @Role(Roles.Facility)
+  complete(
+    @AuthUser() user: AuthUserInfo,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: CompleteDonationDto,
+  ) {
+    return this.donations.complete(user, id, { weight: body.weight });
+  }
+
+  @Patch(':id/cancel')
+  @Role(Roles.User, Roles.Facility)
+  cancel(
+    @AuthUser() user: AuthUserInfo,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.donations.cancel(user, id);
   }
 
   @Patch(':id')
+  @Role(Roles.User)
   update(
-    @Param('id') id: string,
-    @Body() updateWasteDonationDto: UpdateWasteDonationDto,
+    @AuthUser() user: AuthUserInfo,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: UpdateDonationDto,
   ) {
-    return this.wasteDonationsService.update(+id, updateWasteDonationDto);
+    return this.donations.update(user, id, {
+      wasteType: body.wasteType,
+      weight: body.weight,
+      scheduleTime: body.scheduleTime,
+    });
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.wasteDonationsService.remove(+id);
+  @Role(Roles.Admin)
+  remove(@Param('id', ParseIntPipe) id: number) {
+    return this.donations.remove(id);
   }
 }

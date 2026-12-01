@@ -4,14 +4,17 @@ import { Redemption } from './entities/redemption.entity';
 import { Reward } from 'src/rewards/entities/reward.entity';
 import { PointsModule } from 'src/points/points.module';
 import { QrModule } from 'src/qr/qr.module';
+import { RedemptionsController } from './redemptions.controller';
+import { RedemptionsService } from './redemptions.service';
 
-/** Shell created by the coordinator. The api-rewards lane fills in controller and service. */
 @Module({
   imports: [
     TypeOrmModule.forFeature([Redemption, Reward]),
     PointsModule,
     QrModule,
   ],
-  exports: [TypeOrmModule],
+  controllers: [RedemptionsController],
+  providers: [RedemptionsService],
+  exports: [TypeOrmModule, RedemptionsService],
 })
 export class RedemptionsModule {}

@@ -1,64 +1,52 @@
 import {
   Controller,
   Get,
-  Post,
-  Body,
-  Patch,
-  Param,
-  Delete,
+  ParseIntPipe,
+  Query,
   UseGuards,
-  Req,
-  UnauthorizedException,
 } from '@nestjs/common';
-import { PointHistorysService } from './point_historys.service';
-import { CreatePointHistoryDto } from './dto/create-point_history.dto';
-import { UpdatePointHistoryDto } from './dto/update-point_history.dto';
+import { Role } from 'src/auth/decorator/role.decorator';
+import { RolesGuard } from 'src/auth/guards/roles.guard';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
-import { Request } from 'express';
+import { AuthUser, AuthUserInfo } from 'src/common/auth-user.decorator';
+import { parsePagination } from 'src/common/pagination';
+import { Roles } from 'src/users/enum/roles.enum';
+import { PointHistorysService } from './point_historys.service';
 
+/** The ledger is append-only: reads only, no create, update or delete. */
 @Controller('point-historys')
+@UseGuards(JwtAuthGuard, RolesGuard)
 export class PointHistorysController {
   constructor(private readonly pointHistorysService: PointHistorysService) {}
 
-  @Post()
-  create(@Body() createPointHistoryDto: CreatePointHistoryDto) {
-    return this.pointHistorysService.create(createPointHistoryDto);
+  @Get('me')
+  me(
+    @AuthUser() user: AuthUserInfo,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
+  ) {
+    return this.pointHistorysService.findMine(
+      user.id,
+      parsePagination(limit, offset),
+    );
+  }
+
+  // Legacy: all donations of the caller.
+  @Get('user')
+  getUser(@AuthUser() user: AuthUserInfo) {
+    return this.pointHistorysService.findByUserId(user.id);
   }
 
   @Get()
-  findAll() {
-    return this.pointHistorysService.findAll();
-  }
-
-  // Query all point history of a user
-  @Get('user')
-  @UseGuards(JwtAuthGuard)
-  getUser(@Req() req: Request) {
-    if (!req.user) {
-      throw new UnauthorizedException('User not authenticated.');
-    }
-    const userId = req.user['id'];
-    const userRole = req.user['role'];
-
-    const allMyPointHistory = this.pointHistorysService.findByUserId(userId);
-    return allMyPointHistory;
-  }
-
-  // @Get(':id')
-  // findOne(@Param('id') id: string) {
-  //   return this.pointHistorysService.findOne(+id);
-  // }
-
-  @Patch(':id')
-  update(
-    @Param('id') id: string,
-    @Body() updatePointHistoryDto: UpdatePointHistoryDto,
+  @Role(Roles.Admin)
+  findAll(
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
+    @Query('userId', new ParseIntPipe({ optional: true })) userId?: number,
   ) {
-    return this.pointHistorysService.update(+id, updatePointHistoryDto);
-  }
-
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.pointHistorysService.remove(+id);
+    return this.pointHistorysService.findAll(
+      parsePagination(limit, offset),
+      userId,
+    );
   }
 }
