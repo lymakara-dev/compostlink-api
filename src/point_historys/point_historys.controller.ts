@@ -12,8 +12,10 @@ import { AuthUser, AuthUserInfo } from 'src/common/auth-user.decorator';
 import { parsePagination } from 'src/common/pagination';
 import { Roles } from 'src/users/enum/roles.enum';
 import { PointHistorysService } from './point_historys.service';
+import { ApiBearerAuth } from '@nestjs/swagger';
 
 /** The ledger is append-only: reads only, no create, update or delete. */
+@ApiBearerAuth()
 @Controller('point-historys')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class PointHistorysController {

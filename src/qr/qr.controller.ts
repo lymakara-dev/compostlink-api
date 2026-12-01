@@ -25,6 +25,7 @@ import User from 'src/users/entities/user.entity';
 import { Roles } from 'src/users/enum/roles.enum';
 import { toQrRedemptionDto } from './qr-redemption.mapper';
 import { QrTokenService } from './qr-token.service';
+import { ApiBearerAuth } from '@nestjs/swagger';
 
 export class ResolveQrDto {
   @IsString()
@@ -32,6 +33,7 @@ export class ResolveQrDto {
   token: string;
 }
 
+@ApiBearerAuth()
 @Controller('qr')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class QrController {

@@ -20,7 +20,9 @@ import { Roles } from 'src/users/enum/roles.enum';
 import { DropOffLocationsService } from './drop_off_locations.service';
 import { CreateDropOffLocationDto } from './dto/create-drop-off-location.dto';
 import { UpdateDropOffLocationDto } from './dto/update-drop-off-location.dto';
+import { ApiBearerAuth } from '@nestjs/swagger';
 
+@ApiBearerAuth()
 @Controller('drop-off-locations')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class DropOffLocationsController {

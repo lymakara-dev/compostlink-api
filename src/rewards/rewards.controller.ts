@@ -18,7 +18,9 @@ import { Roles } from 'src/users/enum/roles.enum';
 import { RewardsService } from './rewards.service';
 import { CreateRewardDto } from './dto/create-reward.dto';
 import { UpdateRewardDto } from './dto/update-reward.dto';
+import { ApiBearerAuth } from '@nestjs/swagger';
 
+@ApiBearerAuth()
 @Controller('rewards')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class RewardsController {

@@ -24,7 +24,9 @@ import {
   parseDonationStatus,
   WasteDonationsService,
 } from './waste_donations.service';
+import { ApiBearerAuth } from '@nestjs/swagger';
 
+@ApiBearerAuth()
 @Controller('waste-donations')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class WasteDonationsController {

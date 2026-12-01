@@ -4,13 +4,14 @@ REST API for CompostLink: comers request or hand over organic waste at facilitie
 
 Part of the [CompostLink](../docs/README.md) project. Full API contract: [FEATURE_CONTRACT.md](../docs/FEATURE_CONTRACT.md). Audit and open items: [PROJECT_AUDIT.md](../docs/PROJECT_AUDIT.md).
 
-| | |
-| :-- | :-- |
-| Framework | NestJS 11 |
-| Database | PostgreSQL 14+ via TypeORM 0.3 (migrations own the schema) |
-| Auth | Passport JWT, bcrypt, role guard (`User`, `Facility`, `Admin`) |
+|            |                                                                                                                               |
+| :--------- | :---------------------------------------------------------------------------------------------------------------------------- |
+| Framework  | NestJS 11                                                                                                                     |
+| Database   | PostgreSQL 14+ via TypeORM 0.3 (migrations own the schema)                                                                    |
+| Auth       | Passport JWT, bcrypt, role guard (`User`, `Facility`, `Admin`)                                                          |
 | Validation | class-validator decorators per DTO; `ValidationPipe` has no `transform`/`whitelist`, so services pick fields explicitly |
-| Port | 3000 |
+| API Docs   | Swagger / OpenAPI 3.0 (`@nestjs/swagger` + CLI plugin) at `/api/docs` and `/api/docs-json`                                    |
+| Port       | 3000                                                                                                                          |
 
 ## Quick start
 
@@ -25,27 +26,47 @@ npm run start:dev           # http://localhost:3000
 
 Demo logins (created by the seed, passwords from `SEED_*` in `.env`):
 
-| Role | Email | Password |
-| :-- | :-- | :-- |
-| User | `sokha@compostlink.dev` | `Compost1!` |
-| Facility | `greenloop@compostlink.dev` | `Facility1!` |
-| Admin | `admin@compostlink.dev` | `Admin123!` |
+| Role     | Email                         | Password     | Notes                                          |
+| :------- | :---------------------------- | :----------- | :--------------------------------------------- |
+| User     | `sokha@compostlink.dev`       | `Compost1!`  | Active 5-day streak, badges `[1, 5, 10]`       |
+| User     | `dara@compostlink.dev`        | `Compost1!`  | Completed & canceled donations, redemptions    |
+| User     | `malis@compostlink.dev`       | `Compost1!`  | Growing donor, active redemption ticket        |
+| User     | `vanna@compostlink.dev`       | `Compost1!`  | High-tier donor (26.5 kg), badges `[1..25]`    |
+| User     | `bopha@compostlink.dev`       | `Compost1!`  | New user onboarding state (`0` pts, `0` rows)  |
+| Facility | `greenloop@compostlink.dev`   | `Facility1!` | 3 drop-off locations (2 active, 1 inactive)    |
+| Facility | `riverside@compostlink.dev`   | `Facility1!` | 1 active drop-off location                     |
+| Facility | `ecohub@compostlink.dev`      | `Facility1!` | 2 active drop-off locations                    |
+| Admin    | `admin@compostlink.dev`       | `Admin123!`  | Full catalog & ledger visibility               |
+
+## Swagger & Features
+
+Interactive OpenAPI 3.0 documentation is served at `http://localhost:3000/api/docs` (raw JSON at `/api/docs-json`), with bearer JWT auth persistence enabled.
+
+![CompostLink Swagger API Docs](../docs/screenshots/swagger-api.png)
+
+Core API features:
+- **Auth & RBAC**: JWT authentication (`POST /auth/signup`, `POST /auth/signin`, `GET /auth/profile`) with `User`, `Facility`, and `Admin` role guards.
+- **Signed QR Handshake**: `GET /qr/donor`, `GET /qr/redemption/:id`, and `POST /qr/resolve` generate and verify HMAC-SHA256 tokens.
+- **Waste Donations**: Request, schedule, record via QR, complete with server-calculated points, or cancel (`Pending` → `Completed` / `Canceled`).
+- **Append-Only Points Ledger**: Transactional `PointTransaction` history (`EARN_DONATION`, `REDEEM_REWARD`, `ADJUSTMENT`) with row locking.
+- **Rewards & Redemptions**: Reward catalog management, atomic stock/point deduction, and facility QR ticket confirmation.
+- **Drop-Off Locations**: Facility-managed drop-off points with Haversine distance calculation (`?lat=&lng=`).
 
 ## Scripts
 
-| Script | Purpose |
-| :-- | :-- |
-| `npm run start:dev` | Watch-mode server |
-| `npm run build` / `npm run start:prod` | Production build and run |
-| `npm run test` | Unit tests, no database needed (16 suites) |
-| `npm run test:e2e` | E2E suite (needs a database) |
-| `npm run migration:run` | Apply pending migrations (also run on boot) |
-| `npm run migration:generate` | Diff entities into a new migration |
-| `npm run migration:revert` | Revert the last migration |
-| `npm run db:seed` | Insert demo data, skips if users exist |
-| `SEED_RESET=true npm run db:seed` | Truncate demo tables and reseed |
-| `SEED_RESET=true npx ts-node src/database/reset.ts` | Drop the whole schema |
-| `npm run lint` / `npm run format` | ESLint and Prettier |
+| Script                                                | Purpose                                     |
+| :---------------------------------------------------- | :------------------------------------------ |
+| `npm run start:dev`                                 | Watch-mode server                           |
+| `npm run build` / `npm run start:prod`            | Production build and run                    |
+| `npm run test`                                      | Unit tests, no database needed (16 suites)  |
+| `npm run test:e2e`                                  | E2E suite (needs a database)                |
+| `npm run migration:run`                             | Apply pending migrations (also run on boot) |
+| `npm run migration:generate`                        | Diff entities into a new migration          |
+| `npm run migration:revert`                          | Revert the last migration                   |
+| `npm run db:seed`                                   | Insert demo data, skips if users exist      |
+| `SEED_RESET=true npm run db:seed`                   | Truncate demo tables and reseed             |
+| `SEED_RESET=true npx ts-node src/database/reset.ts` | Drop the whole schema                       |
+| `npm run lint` / `npm run format`                 | ESLint and Prettier                         |
 
 ## Layout
 
@@ -81,48 +102,48 @@ src/
 
 ## Endpoints
 
-| Method | Path | Role |
-| :-- | :-- | :-- |
-| POST | `/auth/signup`, `/auth/signin`, `/auth/signout` | public |
-| GET | `/auth/profile` | any |
-| GET | `/qr/donor` | User |
-| GET | `/qr/redemption/:id` | User (owner) |
-| POST | `/qr/resolve` | Facility |
-| POST | `/waste-donations` | User |
-| POST | `/waste-donations/record` | Facility |
-| GET | `/waste-donations/mine` | User |
-| GET | `/waste-donations/incoming` | Facility |
-| GET | `/waste-donations/user/:userId`, `/waste-donations/facility/:facilityId` | self, Admin |
-| GET | `/waste-donations` | Admin |
-| GET | `/waste-donations/:id` | donor, receiving facility, Admin |
-| PATCH | `/waste-donations/:id` | User (owner, Pending) |
-| PATCH | `/waste-donations/:id/complete`, `/:id/cancel` | Facility, donor or facility |
-| DELETE | `/waste-donations/:id` | Admin |
-| GET | `/point-historys/me`, `/point-historys/user` | any |
-| GET | `/point-historys` | Admin |
-| GET | `/rewards`, `/rewards/:id` | any |
-| POST/PATCH/DELETE | `/rewards`, `/rewards/:id` | Admin |
-| POST | `/redemptions` | User |
-| GET | `/redemptions`, `/redemptions/:id` | owner, facility, Admin |
-| PATCH | `/redemptions/confirm` | Facility |
-| GET | `/drop-off-locations`, `/drop-off-locations/:id`, `/drop-off-locations/mine` | any / Facility |
-| POST | `/drop-off-locations` | Facility |
-| PATCH/DELETE | `/drop-off-locations/:id` | owner facility, Admin |
-| GET/POST/PATCH/DELETE | `/users...` | see audit: still mostly unguarded |
+| Method                | Path                                                                               | Role                              |
+| :-------------------- | :--------------------------------------------------------------------------------- | :-------------------------------- |
+| POST                  | `/auth/signup`, `/auth/signin`, `/auth/signout`                              | public                            |
+| GET                   | `/auth/profile`                                                                  | any                               |
+| GET                   | `/qr/donor`                                                                      | User                              |
+| GET                   | `/qr/redemption/:id`                                                             | User (owner)                      |
+| POST                  | `/qr/resolve`                                                                    | Facility                          |
+| POST                  | `/waste-donations`                                                               | User                              |
+| POST                  | `/waste-donations/record`                                                        | Facility                          |
+| GET                   | `/waste-donations/mine`                                                          | User                              |
+| GET                   | `/waste-donations/incoming`                                                      | Facility                          |
+| GET                   | `/waste-donations/user/:userId`, `/waste-donations/facility/:facilityId`       | self, Admin                       |
+| GET                   | `/waste-donations`                                                               | Admin                             |
+| GET                   | `/waste-donations/:id`                                                           | donor, receiving facility, Admin  |
+| PATCH                 | `/waste-donations/:id`                                                           | User (owner, Pending)             |
+| PATCH                 | `/waste-donations/:id/complete`, `/:id/cancel`                                 | Facility, donor or facility       |
+| DELETE                | `/waste-donations/:id`                                                           | Admin                             |
+| GET                   | `/point-historys/me`, `/point-historys/user`                                   | any                               |
+| GET                   | `/point-historys`                                                                | Admin                             |
+| GET                   | `/rewards`, `/rewards/:id`                                                     | any                               |
+| POST/PATCH/DELETE     | `/rewards`, `/rewards/:id`                                                     | Admin                             |
+| POST                  | `/redemptions`                                                                   | User                              |
+| GET                   | `/redemptions`, `/redemptions/:id`                                             | owner, facility, Admin            |
+| PATCH                 | `/redemptions/confirm`                                                           | Facility                          |
+| GET                   | `/drop-off-locations`, `/drop-off-locations/:id`, `/drop-off-locations/mine` | any / Facility                    |
+| POST                  | `/drop-off-locations`                                                            | Facility                          |
+| PATCH/DELETE          | `/drop-off-locations/:id`                                                        | owner facility, Admin             |
+| GET/POST/PATCH/DELETE | `/users...`                                                                      | see audit: still mostly unguarded |
 
 ## Environment
 
-| Variable | Required | Notes |
-| :-- | :-: | :-- |
-| `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | yes | Used by both the app and the TypeORM CLI |
-| `JWT_SECRET` | yes | 16+ characters, also signs QR tokens by default |
-| `JWT_EXPIRES_IN` | no | Defaults to `7d` |
-| `QR_TOKEN_SECRET` | no | Separate QR signing key |
-| `PORT`, `FRONTEND_URL` | no | 3000, `http://localhost:4000` |
-| `DB_SYNCHRONIZE` | no | `true` lets TypeORM alter tables (dev only) |
-| `DB_RUN_MIGRATIONS` | no | Set `false` to skip migrations on boot |
-| `TYPEORM_LOGGING` | no | Log SQL |
-| `SEED_USER_PASSWORD`, `SEED_FACILITY_PASSWORD`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | no | Demo seed credentials |
+| Variable                                                                                          | Required | Notes                                           |
+| :------------------------------------------------------------------------------------------------ | :------: | :---------------------------------------------- |
+| `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`   |   yes   | Used by both the app and the TypeORM CLI        |
+| `JWT_SECRET`                                                                                    |   yes   | 16+ characters, also signs QR tokens by default |
+| `JWT_EXPIRES_IN`                                                                                |    no    | Defaults to `7d`                              |
+| `QR_TOKEN_SECRET`                                                                               |    no    | Separate QR signing key                         |
+| `PORT`, `FRONTEND_URL`                                                                        |    no    | 3000, `http://localhost:4000`                 |
+| `DB_SYNCHRONIZE`                                                                                |    no    | `true` lets TypeORM alter tables (dev only)   |
+| `DB_RUN_MIGRATIONS`                                                                             |    no    | Set `false` to skip migrations on boot        |
+| `TYPEORM_LOGGING`                                                                               |    no    | Log SQL                                         |
+| `SEED_USER_PASSWORD`, `SEED_FACILITY_PASSWORD`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` |    no    | Demo seed credentials                           |
 
 ## Testing
 

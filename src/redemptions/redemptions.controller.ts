@@ -16,7 +16,9 @@ import { Roles } from 'src/users/enum/roles.enum';
 import { RedemptionsService } from './redemptions.service';
 import { CreateRedemptionDto } from './dto/create-redemption.dto';
 import { ConfirmRedemptionDto } from './dto/confirm-redemption.dto';
+import { ApiBearerAuth } from '@nestjs/swagger';
 
+@ApiBearerAuth()
 @Controller('redemptions')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class RedemptionsController {

@@ -29,6 +29,11 @@ const daysAgo = (days: number, hour = 10) => {
   date.setHours(hour, 0, 0, 0);
   return date;
 };
+const daysFromNow = (days: number, hour = 10) => {
+  const date = new Date(Date.now() + days * DAY);
+  date.setHours(hour, 0, 0, 0);
+  return date;
+};
 
 /** Badge tiers the web UI knows about, in kilograms. */
 const BADGE_TIERS_KG = [1, 5, 10, 25, 50, 100];
@@ -70,6 +75,20 @@ const USERS: SeedUser[] = [
     location: 'Daun Penh, Phnom Penh',
   },
   {
+    name: 'Vanna Meas',
+    email: 'vanna@compostlink.dev',
+    role: Roles.User,
+    password: process.env.SEED_USER_PASSWORD ?? 'Compost1!',
+    location: 'Sen Sok, Phnom Penh',
+  },
+  {
+    name: 'Bopha Chea',
+    email: 'bopha@compostlink.dev',
+    role: Roles.User,
+    password: process.env.SEED_USER_PASSWORD ?? 'Compost1!',
+    location: 'Chbar Ampov, Phnom Penh',
+  },
+  {
     name: 'Green Loop Compost',
     email: 'greenloop@compostlink.dev',
     role: Roles.Facility,
@@ -82,6 +101,13 @@ const USERS: SeedUser[] = [
     role: Roles.Facility,
     password: process.env.SEED_FACILITY_PASSWORD ?? 'Facility1!',
     location: 'Russey Keo, Phnom Penh',
+  },
+  {
+    name: 'Eco Hub Tuol Tom Poung',
+    email: 'ecohub@compostlink.dev',
+    role: Roles.Facility,
+    password: process.env.SEED_FACILITY_PASSWORD ?? 'Facility1!',
+    location: 'Tuol Tom Poung, Phnom Penh',
   },
   {
     name: 'CompostLink Admin',
@@ -97,6 +123,7 @@ const LOCATIONS: Array<{
   address: string;
   latitude: number;
   longitude: number;
+  isActive?: boolean;
 }> = [
   {
     facilityEmail: 'greenloop@compostlink.dev',
@@ -104,6 +131,7 @@ const LOCATIONS: Array<{
     address: 'St 310, Boeung Keng Kang I, Phnom Penh',
     latitude: 11.5564,
     longitude: 104.9282,
+    isActive: true,
   },
   {
     facilityEmail: 'greenloop@compostlink.dev',
@@ -111,6 +139,15 @@ const LOCATIONS: Array<{
     address: 'Orussey Market, Phnom Penh',
     latitude: 11.5595,
     longitude: 104.9175,
+    isActive: true,
+  },
+  {
+    facilityEmail: 'greenloop@compostlink.dev',
+    name: 'Green Loop pop-up booth',
+    address: 'Olympic Market, Phnom Penh',
+    latitude: 11.5531,
+    longitude: 104.9098,
+    isActive: false,
   },
   {
     facilityEmail: 'riverside@compostlink.dev',
@@ -118,6 +155,23 @@ const LOCATIONS: Array<{
     address: 'Russey Keo, Phnom Penh',
     latitude: 11.5851,
     longitude: 104.9431,
+    isActive: true,
+  },
+  {
+    facilityEmail: 'ecohub@compostlink.dev',
+    name: 'Eco Hub Tuol Tom Poung',
+    address: 'St 440, Tuol Tom Poung, Phnom Penh',
+    latitude: 11.5403,
+    longitude: 104.9145,
+    isActive: true,
+  },
+  {
+    facilityEmail: 'ecohub@compostlink.dev',
+    name: 'Eco Hub Sen Sok',
+    address: 'St 1986, Sen Sok, Phnom Penh',
+    latitude: 11.5882,
+    longitude: 104.8794,
+    isActive: true,
   },
 ];
 
@@ -177,9 +231,41 @@ const REWARDS: Array<{
     stockQuantity: 0,
     status: RewardStatus.Inactive,
   },
+  {
+    title: 'Organic compost bag (5kg)',
+    description: 'Nutrient-rich screened compost for home gardens.',
+    imageUrl: 'https://images.unsplash.com/photo-1464226184884-fa280b87c399?w=400',
+    pointRequired: 180,
+    stockQuantity: 25,
+    status: RewardStatus.Active,
+  },
+  {
+    title: 'Ceramic herb planter',
+    description: 'Handcrafted terracotta-finish pot with drainage tray.',
+    imageUrl: 'https://images.unsplash.com/photo-1485955900006-10f4d324d411?w=400',
+    pointRequired: 350,
+    stockQuantity: 15,
+    status: RewardStatus.Active,
+  },
+  {
+    title: 'Stainless steel water bottle',
+    description: 'Insulated 750ml reusable bottle for zero-waste commutes.',
+    imageUrl: 'https://images.unsplash.com/photo-1602143407151-7111542de6e8?w=400',
+    pointRequired: 500,
+    stockQuantity: 18,
+    status: RewardStatus.Active,
+  },
+  {
+    title: 'Zero-waste kitchen bundle',
+    description: 'Beeswax wraps, glass jar set, and compostable sponges.',
+    imageUrl: 'https://images.unsplash.com/photo-1584473457406-6240486418e9?w=400',
+    pointRequired: 750,
+    stockQuantity: 8,
+    status: RewardStatus.Active,
+  },
 ];
 
-/** Donation plan per donor: day offset, facility, waste type, grams, status. */
+/** Donation plan per donor: day offset, facility, waste type, grams, status, optional scheduleOffsetDays. */
 const DONATION_PLAN: Array<{
   donorEmail: string;
   facilityEmail: string;
@@ -187,6 +273,7 @@ const DONATION_PLAN: Array<{
   wasteType: WasteType;
   weight: number;
   status: DonationStatus;
+  scheduleOffsetDays?: number;
 }> = [
   // Sokha: a 5 day streak ending today, so the tree is healthy.
   { donorEmail: 'sokha@compostlink.dev', facilityEmail: 'greenloop@compostlink.dev', daysAgo: 12, wasteType: WasteType.FoodWaste, weight: 3200, status: DonationStatus.Completed },
@@ -195,14 +282,113 @@ const DONATION_PLAN: Array<{
   { donorEmail: 'sokha@compostlink.dev', facilityEmail: 'greenloop@compostlink.dev', daysAgo: 2, wasteType: WasteType.FoodWaste, weight: 4100, status: DonationStatus.Completed },
   { donorEmail: 'sokha@compostlink.dev', facilityEmail: 'greenloop@compostlink.dev', daysAgo: 1, wasteType: WasteType.VegetableScraps, weight: 1800, status: DonationStatus.Completed },
   { donorEmail: 'sokha@compostlink.dev', facilityEmail: 'greenloop@compostlink.dev', daysAgo: 0, wasteType: WasteType.FoodWaste, weight: 2600, status: DonationStatus.Completed },
-  // Sokha: one open request for the facility queue.
-  { donorEmail: 'sokha@compostlink.dev', facilityEmail: 'greenloop@compostlink.dev', daysAgo: -1, wasteType: WasteType.FoodWaste, weight: 2000, status: DonationStatus.Pending },
-  // Dara: older activity, one cancelled.
+  // Sokha: open requests for facility queues + 1 canceled.
+  { donorEmail: 'sokha@compostlink.dev', facilityEmail: 'greenloop@compostlink.dev', daysAgo: 0, wasteType: WasteType.FoodWaste, weight: 2000, status: DonationStatus.Pending, scheduleOffsetDays: 1 },
+  { donorEmail: 'sokha@compostlink.dev', facilityEmail: 'riverside@compostlink.dev', daysAgo: 0, wasteType: WasteType.VegetableScraps, weight: 1400, status: DonationStatus.Pending, scheduleOffsetDays: 2 },
+  { donorEmail: 'sokha@compostlink.dev', facilityEmail: 'ecohub@compostlink.dev', daysAgo: 7, wasteType: WasteType.FoodWaste, weight: 1100, status: DonationStatus.Canceled },
+  // Dara: older + recent activity, one pending, one canceled.
   { donorEmail: 'dara@compostlink.dev', facilityEmail: 'riverside@compostlink.dev', daysAgo: 20, wasteType: WasteType.FoodWaste, weight: 5000, status: DonationStatus.Completed },
   { donorEmail: 'dara@compostlink.dev', facilityEmail: 'riverside@compostlink.dev', daysAgo: 15, wasteType: WasteType.VegetableScraps, weight: 2200, status: DonationStatus.Completed },
+  { donorEmail: 'dara@compostlink.dev', facilityEmail: 'ecohub@compostlink.dev', daysAgo: 5, wasteType: WasteType.FoodWaste, weight: 3100, status: DonationStatus.Completed },
   { donorEmail: 'dara@compostlink.dev', facilityEmail: 'greenloop@compostlink.dev', daysAgo: 6, wasteType: WasteType.FoodWaste, weight: 900, status: DonationStatus.Canceled },
-  // Malis: brand new donor, one small donation.
+  { donorEmail: 'dara@compostlink.dev', facilityEmail: 'riverside@compostlink.dev', daysAgo: 0, wasteType: WasteType.VegetableScraps, weight: 1600, status: DonationStatus.Pending, scheduleOffsetDays: 1 },
+  // Malis: growing donor, 2 completed + 1 scheduled pending.
   { donorEmail: 'malis@compostlink.dev', facilityEmail: 'greenloop@compostlink.dev', daysAgo: 3, wasteType: WasteType.VegetableScraps, weight: 750, status: DonationStatus.Completed },
+  { donorEmail: 'malis@compostlink.dev', facilityEmail: 'ecohub@compostlink.dev', daysAgo: 1, wasteType: WasteType.FoodWaste, weight: 1250, status: DonationStatus.Completed },
+  { donorEmail: 'malis@compostlink.dev', facilityEmail: 'ecohub@compostlink.dev', daysAgo: 0, wasteType: WasteType.FoodWaste, weight: 1500, status: DonationStatus.Pending, scheduleOffsetDays: 3 },
+  // Vanna: high-tier donor (26.5 kg total -> badges [1, 5, 10, 25]).
+  { donorEmail: 'vanna@compostlink.dev', facilityEmail: 'ecohub@compostlink.dev', daysAgo: 25, wasteType: WasteType.FoodWaste, weight: 6500, status: DonationStatus.Completed },
+  { donorEmail: 'vanna@compostlink.dev', facilityEmail: 'greenloop@compostlink.dev', daysAgo: 18, wasteType: WasteType.VegetableScraps, weight: 4500, status: DonationStatus.Completed },
+  { donorEmail: 'vanna@compostlink.dev', facilityEmail: 'riverside@compostlink.dev', daysAgo: 10, wasteType: WasteType.FoodWaste, weight: 7200, status: DonationStatus.Completed },
+  { donorEmail: 'vanna@compostlink.dev', facilityEmail: 'ecohub@compostlink.dev', daysAgo: 4, wasteType: WasteType.VegetableScraps, weight: 4800, status: DonationStatus.Completed },
+  { donorEmail: 'vanna@compostlink.dev', facilityEmail: 'greenloop@compostlink.dev', daysAgo: 1, wasteType: WasteType.FoodWaste, weight: 3500, status: DonationStatus.Completed },
+  { donorEmail: 'vanna@compostlink.dev', facilityEmail: 'ecohub@compostlink.dev', daysAgo: 0, wasteType: WasteType.VegetableScraps, weight: 2800, status: DonationStatus.Pending, scheduleOffsetDays: 1 },
+];
+
+const REDEMPTION_PLAN: Array<{
+  donorEmail: string;
+  rewardTitle: string;
+  status: RedemptionStatus;
+  confirmedByEmail?: string;
+  createdDaysAgo: number;
+  redeemedDaysAgo?: number;
+}> = [
+  {
+    donorEmail: 'sokha@compostlink.dev',
+    rewardTitle: 'Compost starter kit',
+    status: RedemptionStatus.Inactive,
+    confirmedByEmail: 'greenloop@compostlink.dev',
+    createdDaysAgo: 3,
+    redeemedDaysAgo: 2,
+  },
+  {
+    donorEmail: 'sokha@compostlink.dev',
+    rewardTitle: 'Reusable produce bag',
+    status: RedemptionStatus.Active,
+    createdDaysAgo: 0,
+  },
+  {
+    donorEmail: 'dara@compostlink.dev',
+    rewardTitle: 'Reusable produce bag',
+    status: RedemptionStatus.Inactive,
+    confirmedByEmail: 'riverside@compostlink.dev',
+    createdDaysAgo: 5,
+    redeemedDaysAgo: 4,
+  },
+  {
+    donorEmail: 'dara@compostlink.dev',
+    rewardTitle: 'Organic compost bag (5kg)',
+    status: RedemptionStatus.Active,
+    createdDaysAgo: 1,
+  },
+  {
+    donorEmail: 'malis@compostlink.dev',
+    rewardTitle: 'Reusable produce bag',
+    status: RedemptionStatus.Active,
+    createdDaysAgo: 0,
+  },
+  {
+    donorEmail: 'vanna@compostlink.dev',
+    rewardTitle: 'Ceramic herb planter',
+    status: RedemptionStatus.Inactive,
+    confirmedByEmail: 'ecohub@compostlink.dev',
+    createdDaysAgo: 6,
+    redeemedDaysAgo: 5,
+  },
+  {
+    donorEmail: 'vanna@compostlink.dev',
+    rewardTitle: 'Seedling bundle',
+    status: RedemptionStatus.Inactive,
+    confirmedByEmail: 'greenloop@compostlink.dev',
+    createdDaysAgo: 2,
+    redeemedDaysAgo: 1,
+  },
+  {
+    donorEmail: 'vanna@compostlink.dev',
+    rewardTitle: 'Stainless steel water bottle',
+    status: RedemptionStatus.Active,
+    createdDaysAgo: 0,
+  },
+];
+
+const ADJUSTMENT_PLAN: Array<{
+  donorEmail: string;
+  amount: number;
+  description: string;
+  daysAgo: number;
+}> = [
+  {
+    donorEmail: 'sokha@compostlink.dev',
+    amount: 50,
+    description: '5-day compost streak bonus',
+    daysAgo: 0,
+  },
+  {
+    donorEmail: 'vanna@compostlink.dev',
+    amount: 100,
+    description: 'Community champion 25kg milestone bonus',
+    daysAgo: 1,
+  },
 ];
 
 async function ensureSchema(dataSource: DataSource): Promise<void> {
@@ -298,7 +484,7 @@ async function seed(dataSource: DataSource, reset: boolean): Promise<void> {
           address: spec.address,
           latitude: spec.latitude,
           longitude: spec.longitude,
-          isActive: true,
+          isActive: spec.isActive ?? true,
         }),
       );
     }
@@ -324,13 +510,17 @@ async function seed(dataSource: DataSource, reset: boolean): Promise<void> {
           ? calculatePoints(spec.weight, spec.wasteType)
           : 0;
       const donatedAt = daysAgo(spec.daysAgo, 8 + (index % 8));
+      const scheduleTime =
+        spec.scheduleOffsetDays !== undefined
+          ? daysFromNow(spec.scheduleOffsetDays, 9 + (index % 6))
+          : null;
 
       const donation = await manager.save(
         WasteDonation,
         manager.create(WasteDonation, {
           wasteType: spec.wasteType,
           weight: spec.weight,
-          scheduleTime: null,
+          scheduleTime,
           status: spec.status,
           pointsAwarded,
           donatedAt: spec.status === DonationStatus.Pending ? new Date() : donatedAt,
@@ -345,6 +535,7 @@ async function seed(dataSource: DataSource, reset: boolean): Promise<void> {
         await applyPoints(manager, donor, pointsAwarded, PointTransactionType.EarnDonation, {
           donationId: donation.id,
           description: `Donation #${donation.id} at ${facility.name}`,
+          createdAt: donatedAt,
         });
         earnedByDonor.set(
           spec.donorEmail,
@@ -353,57 +544,60 @@ async function seed(dataSource: DataSource, reset: boolean): Promise<void> {
       }
     }
 
-    // Redemptions for Sokha: one claimed ticket, one still active.
-    const sokha = byEmail('sokha@compostlink.dev');
-    const greenloop = byEmail('greenloop@compostlink.dev');
-    const kit = rewards.get('Compost starter kit')!;
-    const bag = rewards.get('Reusable produce bag')!;
+    // Point adjustments (streak & milestone bonuses) for profile history.
+    for (const spec of ADJUSTMENT_PLAN) {
+      const donor = byEmail(spec.donorEmail);
+      await applyPoints(manager, donor, spec.amount, PointTransactionType.Adjustment, {
+        description: spec.description,
+        createdAt: daysAgo(spec.daysAgo, 18),
+      });
+    }
 
-    const claimed = await manager.save(
-      Redemption,
-      manager.create(Redemption, {
-        userId: sokha.id,
-        user: sokha,
-        rewardId: kit.id,
-        reward: kit,
-        pointSpent: kit.pointRequired,
-        status: RedemptionStatus.Inactive,
-        confirmedById: greenloop.id,
-        confirmedBy: greenloop,
-        createdAt: daysAgo(3),
-        redeemedAt: daysAgo(2),
-      }),
-    );
-    await applyPoints(manager, sokha, -kit.pointRequired, PointTransactionType.RedeemReward, {
-      redemptionId: claimed.id,
-      description: `Redeemed ${kit.title}`,
-    });
-    await manager.update(Reward, kit.id, {
-      stockQuantity: kit.stockQuantity - 1,
-    });
+    // Redemptions across donors & facilities (both Inactive/claimed and Active QR tickets).
+    for (const spec of REDEMPTION_PLAN) {
+      const donor = byEmail(spec.donorEmail);
+      const reward = rewards.get(spec.rewardTitle);
+      if (!reward) throw new Error(`Seed reward ${spec.rewardTitle} missing`);
+      const confirmedBy = spec.confirmedByEmail
+        ? byEmail(spec.confirmedByEmail)
+        : null;
+      const createdAt = daysAgo(spec.createdDaysAgo, 11);
+      const redeemedAt =
+        spec.redeemedDaysAgo !== undefined
+          ? daysAgo(spec.redeemedDaysAgo, 15)
+          : null;
 
-    const active = await manager.save(
-      Redemption,
-      manager.create(Redemption, {
-        userId: sokha.id,
-        user: sokha,
-        rewardId: bag.id,
-        reward: bag,
-        pointSpent: bag.pointRequired,
-        status: RedemptionStatus.Active,
-        confirmedById: null,
-        confirmedBy: null,
-        createdAt: daysAgo(0),
-        redeemedAt: null,
-      }),
-    );
-    await applyPoints(manager, sokha, -bag.pointRequired, PointTransactionType.RedeemReward, {
-      redemptionId: active.id,
-      description: `Redeemed ${bag.title}`,
-    });
-    await manager.update(Reward, bag.id, {
-      stockQuantity: bag.stockQuantity - 1,
-    });
+      const redemption = await manager.save(
+        Redemption,
+        manager.create(Redemption, {
+          userId: donor.id,
+          user: donor,
+          rewardId: reward.id,
+          reward,
+          pointSpent: reward.pointRequired,
+          status: spec.status,
+          confirmedById: confirmedBy ? confirmedBy.id : null,
+          confirmedBy,
+          createdAt,
+          redeemedAt,
+        }),
+      );
+      await applyPoints(
+        manager,
+        donor,
+        -reward.pointRequired,
+        PointTransactionType.RedeemReward,
+        {
+          redemptionId: redemption.id,
+          description: `Redeemed ${reward.title}`,
+          createdAt,
+        },
+      );
+      reward.stockQuantity = Math.max(0, reward.stockQuantity - 1);
+      await manager.update(Reward, reward.id, {
+        stockQuantity: reward.stockQuantity,
+      });
+    }
 
     // Badges derived from completed weight.
     for (const [email, grams] of earnedByDonor) {
