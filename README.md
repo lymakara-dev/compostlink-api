@@ -42,7 +42,7 @@ Demo logins (created by the seed, passwords from `SEED_*` in `.env`):
 
 Interactive OpenAPI 3.0 documentation is served at `http://localhost:3000/api/docs` (raw JSON at `/api/docs-json`), with bearer JWT auth persistence enabled.
 
-![CompostLink Swagger API Docs](../docs/screenshots/swagger-api.png)
+![CompostLink Swagger API Docs](docs/screenshots/swagger-api.png)
 
 Core API features:
 - **Auth & RBAC**: JWT authentication (`POST /auth/signup`, `POST /auth/signin`, `GET /auth/profile`) with `User`, `Facility`, and `Admin` role guards.
