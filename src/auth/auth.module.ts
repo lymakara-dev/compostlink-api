@@ -16,11 +16,11 @@ import { UsersModule } from 'src/users/users.module';
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (config: ConfigService) => {
+        const expiresIn = config.get<string>('JWT_EXPIRES_IN');
         return {
           secret: config.get<string>('JWT_SECRET'),
-          signOptions: {
-            expiresIn: config.get<string | number>('JWT_EXPIRES_IN'),
-          },
+          // jsonwebtoken rejects `expiresIn: undefined`/"", so only pass it when set.
+          signOptions: expiresIn ? { expiresIn } : { expiresIn: '7d' },
         };
       },
     }),

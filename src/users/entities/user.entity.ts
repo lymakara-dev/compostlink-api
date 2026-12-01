@@ -5,6 +5,7 @@ import {
   Entity,
   OneToMany,
   PrimaryGeneratedColumn,
+  UpdateDateColumn,
 } from 'typeorm';
 import { Roles } from '../enum/roles.enum';
 
@@ -34,13 +35,13 @@ class User {
   @Column({ type: 'int', default: 0 })
   totalPoint: number;
 
-  @Column('text', { array: true, default: [{ level: 1, rank: 'master' }] })
+  @Column('text', { array: true, default: () => `'{}'` })
   badges: string[];
 
   @CreateDateColumn()
   createAt: Date;
 
-  @CreateDateColumn()
+  @UpdateDateColumn()
   updateAt: Date;
 
   // One donor can make many waste donations
